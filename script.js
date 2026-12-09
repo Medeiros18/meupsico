@@ -579,3 +579,96 @@
   addEventListener("hashchange", route);
   route();
 })();
+
+/* =========================================================
+   PARTE C — CONSTELAÇÃO INTERATIVA (#rede-estrelas)
+   ========================================================= */
+(() => {
+  const cv = document.getElementById("rede-estrelas");
+  if (!cv || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const ctx = cv.getContext("2d");
+  const parent = cv.parentElement;
+  let w = 0, h = 0, pts = [];
+  const mouse = { x: -999, y: -999 };
+
+  const resize = () => {
+    const r = Math.min(devicePixelRatio || 1, 2);
+    w = parent.clientWidth || innerWidth;
+    h = parent.clientHeight || Math.round(innerHeight * 0.75);
+    if (!w || !h) return;
+    cv.width = w * r;
+    cv.height = h * r;
+    ctx.setTransform(r, 0, 0, r, 0, 0);
+    const total = Math.min(72, Math.max(28, Math.floor((w * h) / 15000)));
+    pts = Array.from({ length: total }, () => ({
+      x: Math.random() * w,
+      y: Math.random() * h,
+      vx: (Math.random() - 0.5) * 0.36,
+      vy: (Math.random() - 0.5) * 0.36
+    }));
+  };
+
+  const loop = () => {
+    requestAnimationFrame(loop);
+    if (!w || !h) return;
+    ctx.clearRect(0, 0, w, h);
+
+    for (const p of pts) {
+      p.x += p.vx;
+      p.y += p.vy;
+      if (p.x < 0 || p.x > w) p.vx *= -1;
+      if (p.y < 0 || p.y > h) p.vy *= -1;
+
+      const dx = p.x - mouse.x;
+      const dy = p.y - mouse.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 140 && dist > 0) {
+        p.x += (dx / dist) * (1 - dist / 140) * 1.9;
+        p.y += (dy / dist) * (1 - dist / 140) * 1.9;
+      }
+
+      ctx.fillStyle = "rgba(255, 240, 205, 0.9)";
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.lineWidth = 1.1;
+    for (let i = 0; i < pts.length; i++) {
+      for (let j = i + 1; j < pts.length; j++) {
+        const d = Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y);
+        if (d < 125) {
+          ctx.strokeStyle = `rgba(225, 195, 255, ${(1 - d / 125) * 0.48})`;
+          ctx.beginPath();
+          ctx.moveTo(pts[i].x, pts[i].y);
+          ctx.lineTo(pts[j].x, pts[j].y);
+          ctx.stroke();
+        }
+      }
+      const mp = Math.hypot(pts[i].x - mouse.x, pts[i].y - mouse.y);
+      if (mp < 140) {
+        ctx.strokeStyle = `rgba(255, 232, 196, ${(1 - mp / 140) * 0.65})`;
+        ctx.beginPath();
+        ctx.moveTo(pts[i].x, pts[i].y);
+        ctx.lineTo(mouse.x, mouse.y);
+        ctx.stroke();
+      }
+    }
+  };
+
+  const updatePointer = e => {
+    const rect = parent.getBoundingClientRect();
+    mouse.x = e.clientX - rect.left;
+    mouse.y = e.clientY - rect.top;
+  };
+
+  parent.addEventListener("pointermove", updatePointer, { passive: true });
+  parent.addEventListener("pointerdown", updatePointer, { passive: true });
+  parent.addEventListener("pointerleave", () => { mouse.x = mouse.y = -999; });
+  addEventListener("resize", resize);
+  if (typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(resize).observe(parent);
+  }
+  resize();
+  loop();
+})();
